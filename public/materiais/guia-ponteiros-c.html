@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Guia de Ponteiros em C | Muralia</title>
+    <style>
+      body { font-family: system-ui, sans-serif; background: #faf8f4; color: #1c2026; max-width: 740px; margin: 0 auto; padding: 32px 20px; line-height: 1.65; }
+      header { border-bottom: 1px solid #d2c9b8; padding-bottom: 16px; margin-bottom: 24px; }
+      .kicker { font-size: 13px; color: #1b437a; font-weight: 600; }
+      h1 { font-family: Georgia, serif; margin: 6px 0 8px; font-size: 28px; }
+      pre { background: #1c2026; color: #faf8f4; padding: 16px; border-radius: 8px; overflow-x: auto; font-size: 14px; }
+      code { font-family: ui-monospace, monospace; }
+      .note { background: #fef3c7; border: 1px solid #f2cc7e; color: #92400e; padding: 12px 16px; border-radius: 6px; margin: 18px 0; font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="kicker">Programação em C · Lab 03 (Material de exemplo)</div>
+      <h1>Ponteiros, Passagem por Referência e Alocação Dinâmica</h1>
+      <div>Profa. Camila Tavares · Compilar sempre com <code>gcc -Wall -Wextra -std=c11</code></div>
+    </header>
+    <h2>1. Troca de valores por referência</h2>
+    <pre><code>void trocar(int *a, int *b) {
+    int temp = *a;
+    *a = *b;
+    *b = temp;
+}</code></pre>
+    <h2>2. Checklist do Lab 03</h2>
+    <ul>
+      <li>Implementar <code>minmax_vetor(const int *v, int n, int *min, int *max)</code>.</li>
+      <li>Alocar um vetor dinâmico com <code>malloc</code>, validar se o ponteiro não é <code>NULL</code> e liberar com <code>free</code>.</li>
+      <li>Testar vazamentos de memória antes da entrega.</li>
+    </ul>
+    <div class="note"><strong>Lembrete:</strong> Nunca retorne o endereço de uma variável local alocada na pilha.</div>
+  </body>
+</html>

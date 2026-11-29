@@ -1,0 +1,174 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Bloqueio padrão para qualquer coleção não mapeada
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    // Representante inicial autorizado (e-mail verificado) ou UID cadastrado em /representatives/{uid}
+    function isBootstrappedRepresentative() {
+      return isVerifiedUser() && request.auth.token.email == 'netofeiertag@gmail.com';
+    }
+
+    function isRepresentative() {
+      return isVerifiedUser() && (
+        isBootstrappedRepresentative()
+        || exists(/databases/$(database)/documents/representatives/$(request.auth.uid))
+      );
+    }
+
+    function isValidSubject(subject) {
+      return subject in [
+        'Cálculo',
+        'Geometria Analítica',
+        'Programação em C',
+        'Álgebra Linear',
+        'ICC'
+      ];
+    }
+
+    function isValidType(itemType) {
+      return itemType in ['atividade', 'prova', 'aviso', 'material'];
+    }
+
+    function isValidRoomChange(rc) {
+      return rc is map
+        && rc.keys().hasAll(['fromRoom', 'toRoom'])
+        && rc.keys().hasOnly(['fromRoom', 'toRoom', 'scheduleSlotId'])
+        && rc.fromRoom is string && rc.fromRoom.size() >= 1 && rc.fromRoom.size() <= 80
+        && rc.toRoom is string && rc.toRoom.size() >= 1 && rc.toRoom.size() <= 80
+        && (!('scheduleSlotId' in rc) || (rc.scheduleSlotId is string && rc.scheduleSlotId.size() >= 1 && rc.scheduleSlotId.size() <= 40));
+    }
+
+    function isValidMuralItem(data) {
+      return data.keys().hasAll([
+          'title',
+          'subject',
+          'type',
+          'dueDate',
+          'origin',
+          'isPublic',
+          'authorUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title',
+          'subject',
+          'type',
+          'dueDate',
+          'origin',
+          'materialUrl',
+          'materialLabel',
+          'description',
+          'roomChange',
+          'isPublic',
+          'authorUid',
+          'updatedBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 160
+        && data.subject is string && isValidSubject(data.subject)
+        && data.type is string && isValidType(data.type)
+        && data.dueDate is string && data.dueDate.size() == 16 && data.dueDate.matches('^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$')
+        && data.origin is string && data.origin.size() >= 2 && data.origin.size() <= 80
+        && data.isPublic is bool
+        && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('materialUrl' in data) || (data.materialUrl is string && data.materialUrl.size() >= 1 && data.materialUrl.size() <= 500))
+        && (!('materialLabel' in data) || (data.materialLabel is string && data.materialLabel.size() >= 1 && data.materialLabel.size() <= 140))
+        && (!('description' in data) || (data.description is string && data.description.size() >= 1 && data.description.size() <= 1000))
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 80))
+        && (!('roomChange' in data) || isValidRoomChange(data.roomChange));
+    }
+
+    function isValidRepresentativeDoc(data) {
+      return data.keys().hasAll(['role', 'label', 'createdAt'])
+        && data.keys().hasOnly(['role', 'label', 'createdAt'])
+        && data.role == 'representative'
+        && data.label is string && data.label.size() >= 2 && data.label.size() <= 80
+        && data.createdAt is timestamp;
+    }
+
+    // Coleção pública de leitura para a turma piloto (alunos acessam sem login).
+    // Escrita estritamente restrita ao representante autorizado.
+    match /mural_items/{itemId} {
+      allow get: if isValidId(itemId) && (existing().isPublic == true || isRepresentative());
+      allow list: if existing().isPublic == true;
+
+      allow create: if isVerifiedUser()
+        && isValidId(itemId)
+        && isValidMuralItem(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isRepresentative();
+
+      allow update: if isVerifiedUser()
+        && isValidId(itemId)
+        && isValidMuralItem(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'subject',
+          'type',
+          'dueDate',
+          'origin',
+          'materialUrl',
+          'materialLabel',
+          'description',
+          'roomChange',
+          'isPublic',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && isRepresentative();
+
+      allow delete: if isVerifiedUser()
+        && isValidId(itemId)
+        && isRepresentative();
+    }
+
+    // Lista de UIDs autorizados como representantes da turma (sem PII).
+    match /representatives/{uid} {
+      allow get: if isVerifiedUser()
+        && isValidId(uid)
+        && (request.auth.uid == uid || isRepresentative());
+
+      allow create: if isVerifiedUser()
+        && isValidId(uid)
+        && isValidRepresentativeDoc(incoming())
+        && incoming().createdAt == request.time
+        && isRepresentative();
+
+      allow delete: if isVerifiedUser()
+        && isValidId(uid)
+        && isRepresentative();
+    }
+  }
+}

@@ -1,0 +1,132 @@
+{
+  "entities": {
+    "MuralItem": {
+      "title": "MuralItem",
+      "description": "Registro acadêmico da turma piloto (atividade, prova, aviso ou material) com prazo fixo e origem identificada.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Título legível da atividade, prova, aviso ou material.",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "subject": {
+          "type": "string",
+          "description": "Disciplina do 1º ano de Ciência da Computação.",
+          "enum": [
+            "Cálculo",
+            "Geometria Analítica",
+            "Programação em C",
+            "Álgebra Linear",
+            "ICC"
+          ]
+        },
+        "type": {
+          "type": "string",
+          "description": "Categoria do registro na Muralia.",
+          "enum": ["atividade", "prova", "aviso", "material"]
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "Data e hora fixas no formato YYYY-MM-DDTHH:mm.",
+          "minLength": 16,
+          "maxLength": 16,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
+        },
+        "origin": {
+          "type": "string",
+          "description": "Origem do aviso ou atividade (ex.: E-mail do professor, Aviso em sala).",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "materialUrl": {
+          "type": "string",
+          "description": "Link opcional para o material de estudo.",
+          "maxLength": 500
+        },
+        "materialLabel": {
+          "type": "string",
+          "description": "Rótulo legível opcional para o link do material.",
+          "maxLength": 140
+        },
+        "description": {
+          "type": "string",
+          "description": "Observações ou instruções complementares.",
+          "maxLength": 1000
+        },
+        "roomChange": {
+          "type": "object",
+          "description": "Informação opcional de troca de sala associada a um horário da grade."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Indica se o registro é visível publicamente no mural da turma piloto."
+        },
+        "authorUid": {
+          "type": "string",
+          "description": "UID do representante que criou o registro.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Nome público curto de quem atualizou o item (sem e-mail ou dados sensíveis).",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp do servidor no momento da criação."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp do servidor no momento da última atualização."
+        }
+      },
+      "required": [
+        "title",
+        "subject",
+        "type",
+        "dueDate",
+        "origin",
+        "isPublic",
+        "authorUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Representative": {
+      "title": "Representative",
+      "description": "Registro de autorização de representante por UID (sem armazenamento de PII).",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["representative"]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["role", "label", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/mural_items/{itemId}": {
+      "schema": { "$ref": "#/entities/MuralItem" },
+      "description": "Itens compartilhados do mural da turma piloto; leitura pública de itens marcados com isPublic == true e escrita exclusiva do representante autorizado."
+    },
+    "/representatives/{uid}": {
+      "schema": { "$ref": "#/entities/Representative" },
+      "description": "Lista de UIDs autorizados como representantes da turma; sem e-mail ou PII."
+    }
+  }
+}
